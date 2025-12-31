@@ -79,19 +79,6 @@ After running, open your browser and navigate to the displayed address (usually 
 4. **Run**: Click the "Run" button to start detection
 5. **View Results**: Results will be displayed in the right column with bounding boxes and labels
 
-## 🔧 Troubleshooting
-
-### Error: `NameError: name '_C' is not defined`
-
-If you encounter this error:
-1. Delete the `groundingdino.egg-info` directory if it exists
-2. Run `pip install -e .` again
-3. Make sure `CUDA_HOME` is set correctly (if using GPU)
-
-### Model automatically downloads from HuggingFace
-
-If the weights file is not in the `weights/` directory, the program will automatically download it from HuggingFace on first run. Make sure you have an internet connection.
-
 ## References
 
 - [Original Paper](https://arxiv.org/abs/2303.05499)
