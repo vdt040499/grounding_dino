@@ -14,9 +14,8 @@ import warnings
 import torch
 
 # prepare the environment
-os.system("python setup.py build develop --user")
-os.system("pip install packaging==21.3")
-os.system("pip install gradio==3.50.2")
+# Note: Install gradio separately: pip install gradio
+# The package should already be installed via: pip install -e .
 
 
 warnings.filterwarnings("ignore")
@@ -35,6 +34,8 @@ from huggingface_hub import hf_hub_download
 
 # Use this command for evaluate the Grounding DINO model
 config_file = "groundingdino/config/GroundingDINO_SwinT_OGC.py"
+# Use local weights if available, otherwise download from HuggingFace
+local_ckpt_path = "weights/groundingdino_swint_ogc.pth"
 ckpt_repo_id = "ShilongLiu/GroundingDINO"
 ckpt_filenmae = "groundingdino_swint_ogc.pth"
 
@@ -48,6 +49,18 @@ def load_model_hf(model_config_path, repo_id, filename, device='cpu'):
     checkpoint = torch.load(cache_file, map_location='cpu')
     log = model.load_state_dict(clean_state_dict(checkpoint['model']), strict=False)
     print("Model loaded from {} \n => {}".format(cache_file, log))
+    _ = model.eval()
+    return model
+
+def load_model_local(model_config_path, checkpoint_path, device='cpu'):
+    """Load model from local checkpoint file."""
+    args = SLConfig.fromfile(model_config_path) 
+    model = build_model(args)
+    args.device = device
+
+    checkpoint = torch.load(checkpoint_path, map_location='cpu')
+    log = model.load_state_dict(clean_state_dict(checkpoint['model']), strict=False)
+    print("Model loaded from {} \n => {}".format(checkpoint_path, log))
     _ = model.eval()
     return model    
 
@@ -67,7 +80,13 @@ def image_transform_grounding_for_vis(init_image):
     image, _ = transform(init_image, None) # 3, h, w
     return image
 
-model = load_model_hf(config_file, ckpt_repo_id, ckpt_filenmae)
+# Try to load from local weights first, fallback to HuggingFace if not found
+if os.path.exists(local_ckpt_path):
+    print(f"Loading model from local checkpoint: {local_ckpt_path}")
+    model = load_model_local(config_file, local_ckpt_path)
+else:
+    print(f"Local checkpoint not found, downloading from HuggingFace...")
+    model = load_model_hf(config_file, ckpt_repo_id, ckpt_filenmae)
 
 def run_grounding(input_image, grounding_caption, box_threshold, text_threshold):
     init_image = input_image.convert("RGB")
@@ -98,9 +117,9 @@ if __name__ == "__main__":
 
         with gr.Row():
             with gr.Column():
-                input_image = gr.Image(source='upload', type="pil")
-                grounding_caption = gr.Textbox(label="Detection Prompt")
-                run_button = gr.Button(label="Run")
+                input_image = gr.Image(type="pil", label="Upload Image")
+                grounding_caption = gr.Textbox(label="Detection Prompt", placeholder="e.g., cat . dog . person .")
+                run_button = gr.Button("Run")
                 with gr.Accordion("Advanced options", open=False):
                     box_threshold = gr.Slider(
                         label="Box Threshold", minimum=0.0, maximum=1.0, value=0.25, step=0.001
@@ -110,12 +129,7 @@ if __name__ == "__main__":
                     )
 
             with gr.Column():
-                gallery = gr.outputs.Image(
-                    type="pil",
-                    # label="grounding results"
-                ).style(full_width=True, full_height=True)
-                # gallery = gr.Gallery(label="Generated images", show_label=False).style(
-                #         grid=[1], height="auto", container=True, full_width=True, full_height=True)
+                gallery = gr.Image(type="pil", label="Detection Results")
 
         run_button.click(fn=run_grounding, inputs=[
                         input_image, grounding_caption, box_threshold, text_threshold], outputs=[gallery])

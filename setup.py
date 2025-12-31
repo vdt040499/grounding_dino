@@ -20,25 +20,15 @@
 # https://github.com/Oneflow-Inc/libai/blob/main/setup.py
 # ------------------------------------------------------------------------------------------------
 
-import glob
+# Fix OpenMP library conflict on macOS
 import os
-import subprocess
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
+import glob
 import subprocess
 import sys
 
-def install_torch():
-    try:
-        import torch
-    except ImportError:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "torch"])
-
-# Call the function to ensure torch is installed
-install_torch()
-
-import torch
 from setuptools import find_packages, setup
-from torch.utils.cpp_extension import CUDA_HOME, CppExtension, CUDAExtension
 
 # groundingdino version info
 version = "0.1.0"
@@ -60,12 +50,15 @@ def write_version_file():
         # f.write(f"git_version = {repr(sha)}\n")
 
 
-requirements = ["torch", "torchvision"]
-
-torch_ver = [int(x) for x in torch.__version__.split(".")[:2]]
-
-
 def get_extensions():
+    """Lazily import torch and build extensions only when needed."""
+    try:
+        import torch
+        from torch.utils.cpp_extension import CUDA_HOME, CppExtension, CUDAExtension
+    except ImportError:
+        # torch not available during metadata generation, skip extensions
+        return None
+    
     this_dir = os.path.dirname(os.path.abspath(__file__))
     extensions_dir = os.path.join(this_dir, "groundingdino", "models", "GroundingDINO", "csrc")
 
@@ -94,10 +87,11 @@ def get_extensions():
             "-D__CUDA_NO_HALF2_OPERATORS__",
         ]
     else:
-        print("Compiling without CUDA")
+        print("Compiling without CUDA (CPU-only mode)")
+        # Still build C++ extensions, just without CUDA support
         define_macros += [("WITH_HIP", None)]
-        extra_compile_args["nvcc"] = []
-        return None
+        # Don't include CUDA sources
+        # Don't set nvcc args for CppExtension
 
     sources = [os.path.join(extensions_dir, s) for s in sources]
     include_dirs = [extensions_dir]
@@ -113,6 +107,15 @@ def get_extensions():
     ]
 
     return ext_modules
+
+
+def get_cmdclass():
+    """Lazily import torch's BuildExtension only when needed."""
+    try:
+        import torch
+        return {"build_ext": torch.utils.cpp_extension.BuildExtension}
+    except ImportError:
+        return {}
 
 
 def parse_requirements(fname="requirements.txt", with_version=True):
@@ -216,5 +219,5 @@ if __name__ == "__main__":
             )
         ),
         ext_modules=get_extensions(),
-        cmdclass={"build_ext": torch.utils.cpp_extension.BuildExtension},
+        cmdclass=get_cmdclass(),
     )

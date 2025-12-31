@@ -138,6 +138,7 @@ output/
 outputs/
 subs/
 logs/
+weights/
 
 grounding/config/configs
 grounding/version.py
