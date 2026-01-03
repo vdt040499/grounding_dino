@@ -83,4 +83,4 @@ After running, open your browser and navigate to the displayed address (usually 
 
 - [Original Paper](https://arxiv.org/abs/2303.05499)
 - [Official GitHub Repository](https://github.com/IDEA-Research/GroundingDINO)
-- [HuggingFace Demo](https://huggingface.co/spaces/ShilongLiu/Grounding_DINO_demo)
+- [HuggingFace Demo](https://huggingface.co/spaces/merve/Grounding_DINO_demo)
